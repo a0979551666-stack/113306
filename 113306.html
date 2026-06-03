@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>臺灣遊蕩犬分析</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    font-family:"Microsoft JhengHei",sans-serif;
+    margin:0;
+    background:#f5f5f5;
+    line-height:1.8;
+}
+header{
+    background:#2c3e50;
+    color:white;
+    padding:30px;
+    text-align:center;
+}
+section{
+    width:90%;
+    max-width:1200px;
+    margin:auto;
+    margin-top:20px;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 0 8px rgba(0,0,0,.1);
+}
+#map{
+    height:650px;
+}
+canvas{
+    max-height:900px;
+}
+.analysis{
+    background:#eef7ff;
+    padding:15px;
+    border-left:5px solid #2196f3;
+    margin-top:15px;
+}
+footer{
+    text-align:center;
+    padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>臺灣遊蕩犬分析</h1>
+    <h3>作者：粘盛閎</h3>
+</header>
+
+<section>
+<h2>前言</h2>
+
+<p>
+遊蕩犬議題與動物福利、公共安全及生態保育密切相關。透過分析農業部113年全國遊蕩犬調查資料，可以了解各縣市遊蕩犬分布情形及其與人口結構之關聯。本網頁利用互動式地圖與資料視覺化方式呈現各縣市遊蕩犬估計數與每百人遊蕩犬數，協助使用者快速掌握區域差異與分布特徵，作為動物保護政策、絕育推廣及流浪犬管理措施的重要參考。資料來源為農業部動物保護資訊網113年各縣市遊蕩犬估計數調查結果。
+</p>
+</section>
+
+<section>
+<h2>各縣市遊蕩犬估計數互動地圖</h2>
+
+<div id="map"></div>
+
+<div class="analysis">
+<b>關鍵數字分析（100字內）</b><br>
+臺南市遊蕩犬估計數最高（19,990隻），其次為嘉義縣（16,944隻）及高雄市（10,200隻）。六都中臺北市最低（1,908隻），顯示都市化程度較高地區遊蕩犬數量相對較少。
+</div>
+</section>
+
+<section>
+<h2>各縣市每百人遊蕩犬數排行</h2>
+
+<canvas id="dogChart"></canvas>
+
+<div class="analysis">
+<b>關鍵數字分析（100字內）</b><br>
+臺東縣每百人遊蕩犬數達4.04隻居全國第一，其次為嘉義縣3.50隻及花蓮縣2.20隻。東部及農業縣市相對面臨較高遊蕩犬管理壓力。
+</div>
+
+</section>
+
+<footer>
+資料來源：農業部動物保護資訊網（113年各縣市遊蕩犬估計數調查結果）
+</footer>
+
+<script>
+
+// 113年資料
+const dogData = {
+"新北市":{count:9982, rate:0.25},
+"臺北市":{count:1908, rate:0.08},
+"臺中市":{count:8542, rate:0.30},
+"臺南市":{count:19990, rate:1.07},
+"高雄市":{count:10200, rate:0.37},
+"桃園市":{count:7893, rate:0.34},
+"宜蘭縣":{count:1630, rate:0.36},
+"新竹縣":{count:2396, rate:0.41},
+"苗栗縣":{count:7403, rate:1.38},
+"彰化縣":{count:9313, rate:0.75},
+"南投縣":{count:9644, rate:2.02},
+"雲林縣":{count:4934, rate:0.75},
+"嘉義縣":{count:16944, rate:3.50},
+"屏東縣":{count:10024, rate:1.26},
+"臺東縣":{count:8551, rate:4.04},
+"花蓮縣":{count:6983, rate:2.20},
+"澎湖縣":{count:520, rate:0.48},
+"基隆市":{count:3112, rate:0.86},
+"新竹市":{count:516, rate:0.11},
+"嘉義市":{count:906, rate:0.34},
+"金門縣":{count:167, rate:0.12},
+"連江縣":{count:26, rate:0.19}
+};
+
+// Leaflet 地圖
+const map = L.map('map').setView([23.7,121],7);
+
+L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+).addTo(map);
+
+function getColor(d){
+    return d > 15000 ? '#800026' :
+           d > 10000 ? '#BD0026' :
+           d > 7000 ? '#E31A1C' :
+           d > 4000 ? '#FC4E2A' :
+           d > 2000 ? '#FD8D3C' :
+           d > 500 ? '#FEB24C' :
+                      '#FED976';
+}
+
+fetch('taiwan.geojson')
+.then(r=>r.json())
+.then(data=>{
+
+    L.geoJSON(data,{
+
+        style:function(feature){
+
+            const city=feature.properties.COUNTYNAME;
+            const value=dogData[city]?.count || 0;
+
+            return{
+                fillColor:getColor(value),
+                weight:1,
+                color:'#666',
+                fillOpacity:0.8
+            };
+        },
+
+        onEachFeature:function(feature,layer){
+
+            const city=feature.properties.COUNTYNAME;
+
+            if(dogData[city]){
+
+                layer.bindPopup(`
+                <h3>${city}</h3>
+                遊蕩犬估計數：${dogData[city].count.toLocaleString()} 隻<br>
+                每百人遊蕩犬數：${dogData[city].rate}
+                `);
+
+            }
+        }
+
+    }).addTo(map);
+
+});
+
+// Chart
+const sorted = Object.entries(dogData)
+.sort((a,b)=>b[1].rate-a[1].rate);
+
+const labels = sorted.map(x=>x[0]);
+const rates = sorted.map(x=>x[1].rate);
+
+const colors = rates.map(v=>{
+    if(v>3) return "#8B0000";
+    if(v>2) return "#D73027";
+    if(v>1) return "#FC8D59";
+    if(v>0.5) return "#FEE08B";
+    return "#91BFDB";
+});
+
+new Chart(
+document.getElementById("dogChart"),
+{
+type:"bar",
+data:{
+labels:labels,
+datasets:[{
+label:"每百人遊蕩犬數",
+data:rates,
+backgroundColor:colors
+}]
+},
+options:{
+indexAxis:'y',
+responsive:true,
+plugins:{
+tooltip:{
+callbacks:{
+label:function(ctx){
+return " 每百人遊蕩犬數："+ctx.raw;
+}
+}
+}
+}
+}
+});
+
+</script>
+
+</body>
+</html>
